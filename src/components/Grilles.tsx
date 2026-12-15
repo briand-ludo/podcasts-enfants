@@ -4,7 +4,7 @@ import { estTelecharge, useHorsLigne } from '../offline'
 import { episodesDuGroupe, episodesDuPodcast, lecteur, suiteDe, useLecteur } from '../player'
 import { avatarProfil, choisirProfil, estNouveau, podcastsVisibles, profil, useStore } from '../store'
 import type { Episode } from '../types'
-import { Coche, Etoile, Fleche, Horloge, Lecture, Pause, Retour } from './Icones'
+import { Coche, Etoile, Fleche, Horloge, Lecture, Pause, Plus, Retour } from './Icones'
 
 /** Pseudo-podcast : tous les épisodes visibles du profil, du plus récent au plus ancien. */
 export const RECENTS = '__recents'
@@ -182,8 +182,10 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
           const pos = p.positions[ep.id]
           const ecoute = !!p.ecoutes[ep.id]
           const courant = l.episode?.id === ep.id
+          const rangSuite = (p.aSuivre ?? []).indexOf(ep.id) + 1
           return (
-            <button key={ep.id} className={`tuile tuile-episode${ecoute ? ' ecoute' : ''}${courant ? ' courant' : ''}`} disabled={indispo} onClick={() => jouer(ep)}>
+            <div key={ep.id} className="tuile-conteneur">
+            <button className={`tuile tuile-episode${ecoute ? ' ecoute' : ''}${courant ? ' courant' : ''}`} disabled={indispo} onClick={() => jouer(ep)}>
               <span className="tuile-image">
                 <Vignette src={idx.image(ep)} />
                 {groupe && ep.numero ? <span className="badge-numero" aria-hidden>{ep.numero}</span> : null}
@@ -202,6 +204,18 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
               <span className="tuile-titre">{ep.titre}</span>
               <span className="tuile-duree">{[formatDate(ep.date), formatDuree(ep.duree)].filter(Boolean).join(' · ')}</span>
             </button>
+            {!courant && !indispo && (
+              <span className="calque-image">
+                <button
+                  className={`bouton-suite${rangSuite ? ' dans-la-file' : ''}`}
+                  onClick={() => lecteur.basculerSuite(ep.id)}
+                  aria-label={rangSuite ? `À suivre n°${rangSuite} (retirer)` : 'Écouter ensuite'}
+                >
+                  {rangSuite ? rangSuite : <Plus taille={24} />}
+                </button>
+              </span>
+            )}
+            </div>
           )
         })}
       </div>

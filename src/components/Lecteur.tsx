@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { formatTemps, type Index } from '../data'
+import { profil, useStore } from '../store'
 import { lecteur, useLecteur, type Minuteur } from '../player'
-import { Bas, Lecture, Lune, Pause, Recul15, Suivant } from './Icones'
+import { Bas, Croix, Lecture, Lune, Pause, Recul15, Suivant } from './Icones'
 
 /** Re-rend chaque seconde tant que le minuteur tourne. */
 function useTicTac(actif: boolean) {
@@ -42,6 +43,40 @@ const CHOIX_MINUTEUR: { label: string; m: (now: number) => Minuteur }[] = [
   { label: '30', m: (now) => ({ type: 'minutes', minutes: 30, fin: now + 30 * 60_000 }) },
   { label: '45', m: (now) => ({ type: 'minutes', minutes: 45, fin: now + 45 * 60_000 }) },
 ]
+
+/** « À suivre » : la file choisie à la main (avec ✕), puis le prochain épisode automatique. */
+function ASuivre({ idx }: { idx: Index }) {
+  useStore()
+  const l = useLecteur()
+  if (!l.profilId) return null
+  const p = profil(l.profilId)
+  const manuelle = (p.aSuivre ?? []).map((id) => idx.episodes.get(id)).filter((e) => !!e)
+  const auto = p.file.map((id) => idx.episodes.get(id)).find((e) => !!e)
+  if (!manuelle.length && !auto) return null
+  const jouer = (id: string) => lecteur.jouer(id, p.file.filter((x) => x !== id))
+  return (
+    <div className="a-suivre" aria-label="À suivre">
+      {manuelle.map((e, i) => (
+        <div key={e.id} className="a-suivre-item">
+          <button className="a-suivre-image" onClick={() => jouer(e.id)} aria-label={`Écouter ${e.titre}`}>
+            <img src={idx.image(e) ?? ''} alt="" />
+            <span className="a-suivre-rang">{i + 1}</span>
+          </button>
+          <button className="a-suivre-retirer" onClick={() => lecteur.retirerDeLaSuite(e.id)} aria-label="Retirer de la file">
+            <Croix taille={14} />
+          </button>
+        </div>
+      ))}
+      {auto && (
+        <div className="a-suivre-item auto">
+          <button className="a-suivre-image" onClick={() => jouer(auto.id)} aria-label={`Ensuite : ${auto.titre}`}>
+            <img src={idx.image(auto) ?? ''} alt="" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 export function GrandLecteur({ idx, fermer }: { idx: Index; fermer: () => void }) {
   const l = useLecteur()
@@ -95,6 +130,7 @@ export function GrandLecteur({ idx, fermer }: { idx: Index; fermer: () => void }
         </button>
       </div>
 
+      <div className="bas-lecteur">
       <div className="minuteur">
         <button className={`bouton-minuteur${l.minuteur ? ' actif' : ''}`} onClick={() => setMenuMinuteur((v) => !v)} aria-label="Minuteur de sommeil">
           <Lune taille={26} />
@@ -116,6 +152,8 @@ export function GrandLecteur({ idx, fermer }: { idx: Index; fermer: () => void }
             )}
           </div>
         )}
+      </div>
+      <ASuivre idx={idx} />
       </div>
     </div>
   )

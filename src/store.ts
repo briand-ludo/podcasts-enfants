@@ -12,7 +12,8 @@ export type EtatProfil = {
   positions: Record<string, number> // episodeId → secondes
   ecoutes: Record<string, number> // episodeId → date d'écoute (ms)
   courant?: string // épisode en cours
-  file: string[] // épisodes à enchaîner après le courant
+  file: string[] // épisodes à enchaîner après le courant (la suite de la liste)
+  aSuivre?: string[] // file choisie à la main (bouton +) : passe avant `file`
   debut?: number // première ouverture du profil (sert au badge « Nouveau »)
 }
 

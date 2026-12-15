@@ -96,12 +96,34 @@ class Lecteur {
     const pid = this.etat.profilId
     const ep = this.idx?.episodes.get(episodeId)
     if (!pid || !ep) return
+    const aSuivre = (p: { aSuivre?: string[] }) => (p.aSuivre ?? []).filter((id) => id !== episodeId)
     if (this.etat.episode?.id === episodeId) {
-      modifierProfil(pid, () => ({ file: suite }))
+      modifierProfil(pid, (p) => ({ file: suite, aSuivre: aSuivre(p) }))
       return void this.lecture()
     }
-    modifierProfil(pid, () => ({ courant: episodeId, file: suite }), true)
+    modifierProfil(pid, (p) => ({ courant: episodeId, file: suite, aSuivre: aSuivre(p) }), true)
     this.charger(ep, true)
+  }
+
+  /** Ajoute un épisode à la file « À suivre » (ou l'en retire s'il y est déjà). */
+  basculerSuite(episodeId: string) {
+    const pid = this.etat.profilId
+    const ep = this.idx?.episodes.get(episodeId)
+    if (!pid || !ep) return
+    const liste = profil(pid).aSuivre ?? []
+    if (liste.includes(episodeId)) return this.retirerDeLaSuite(episodeId)
+    if (!this.etat.episode) {
+      // rien en cours : l'épisode est prêt dans le lecteur, sans démarrer
+      modifierProfil(pid, () => ({ courant: episodeId }), true)
+      return this.charger(ep, false)
+    }
+    if (this.etat.episode.id === episodeId) return
+    modifierProfil(pid, () => ({ aSuivre: [...liste, episodeId] }), true)
+  }
+
+  retirerDeLaSuite(episodeId: string) {
+    const pid = this.etat.profilId
+    if (pid) modifierProfil(pid, (p) => ({ aSuivre: (p.aSuivre ?? []).filter((id) => id !== episodeId) }), true)
   }
 
   lecture() {
@@ -128,13 +150,18 @@ class Lecteur {
   suivant(autoplay = true) {
     const pid = this.etat.profilId
     if (!pid) return
-    const [prochain, ...reste] = profil(pid).file.filter((id) => this.idx?.episodes.has(id))
+    const existe = (id: string) => !!this.idx?.episodes.has(id)
+    const p = profil(pid)
+    // D'abord la file choisie à la main, puis la suite de la liste d'où venait l'épisode.
+    const manuelle = (p.aSuivre ?? []).filter(existe)
+    const auto = p.file.filter(existe)
+    const prochain = manuelle[0] ?? auto[0]
     const ep = prochain ? this.idx!.episodes.get(prochain)! : undefined
     if (!ep) {
       this.audio.pause()
       return
     }
-    modifierProfil(pid, () => ({ courant: ep.id, file: reste }), true)
+    modifierProfil(pid, () => (manuelle.length ? { courant: ep.id, aSuivre: manuelle.slice(1) } : { courant: ep.id, file: auto.slice(1) }), true)
     this.charger(ep, autoplay)
   }
 
@@ -294,6 +321,7 @@ export function prochainsEpisodes(idx: Index, profilId: string, podcastsVisibles
     }
   }
   ajouter(p.courant)
+  ;(p.aSuivre ?? []).forEach(ajouter)
   p.file.slice(0, 2).forEach(ajouter)
   const files = podcastsVisibles.map((id) => episodesDuPodcast(idx, id).filter((e) => !p.ecoutes[e.id]))
   for (let rang = 0; res.length < n && files.some((f) => f.length > rang); rang++) for (const f of files) ajouter(f[rang]?.id)
