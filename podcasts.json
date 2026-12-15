@@ -205,6 +205,27 @@
         "grand"
       ],
       "remarque": "2–10 ans. Vitrine de l'app Alma Studio : 1er épisode de chaque série seulement (48 épisodes, plus mis à jour depuis juin 2024)."
+    },
+    {
+      "id": "contes-de-paco",
+      "titre": "Les Contes de Paco",
+      "producteur": "Apprentis d'Auteuil",
+      "appleId": 1846872575,
+      "verifie": true,
+      "feedUrl": null,
+      "profils": [
+        "petit",
+        "grand"
+      ],
+      "remarque": "Calendrier de l'Avent : une aventure de Paco au Groenland chaque jour jusqu'à Noël, une saison par an. Épisodes classés par Noël, dans l'ordre du calendrier.",
+      "groupes": {
+        "saisons": "Noël {annee}",
+        "emojiSaisons": "🎄",
+        "themes": [
+          { "id": "dimanche", "titre": "Les histoires du dimanche soir", "emoji": "🌙", "motif": "dimanche soir" },
+          { "id": "bonus", "titre": "Bonus et surprises", "emoji": "🎁", "motif": "teasing|épisode surprise|découvrez", "types": ["bonus", "trailer"] }
+        ]
+      }
     }
   ]
 }

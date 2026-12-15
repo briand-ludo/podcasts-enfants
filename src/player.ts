@@ -265,6 +265,13 @@ export function episodesDuPodcast(idx: Index, podcastId: string): Episode[] {
   return idx.podcasts.get(podcastId)?.serie ? [...liste].reverse() : liste
 }
 
+/** Épisodes d'un groupe dans l'ordre de lecture : par numéro (calendrier de l'Avent…), puis par date. */
+export function episodesDuGroupe(idx: Index, podcastId: string, groupeId: string): Episode[] {
+  return (idx.parPodcast.get(podcastId) ?? [])
+    .filter((e) => e.groupe === groupeId)
+    .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0) || (a.date ?? '').localeCompare(b.date ?? ''))
+}
+
 /** Ce qui suit un épisode dans sa liste : c'est la file de lecture enchaînée. */
 export function suiteDe(liste: Episode[], episodeId: string): string[] {
   const i = liste.findIndex((e) => e.id === episodeId)

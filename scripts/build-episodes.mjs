@@ -157,7 +157,11 @@ function lireFlux(xml, podcast) {
     const guid = texte(item.guid) || audio
     const date = new Date(texte(item.pubDate))
     const image = premier(item['itunes:image'])?.['@href']
+    const saison = Number(texte(premier(item['itunes:season']))) || null
+    const typeEpisode = texte(premier(item['itunes:episodeType'])).trim().toLowerCase() || 'full'
     episodes.push({
+      saison,
+      typeEpisode,
       id: idCourt(guid),
       guid,
       podcastId: podcast.id,
@@ -171,9 +175,70 @@ function lireFlux(xml, podcast) {
     })
   }
   episodes.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
-    // « serial » = série à écouter dans l'ordre (épisode 1, 2, 3…)
+  const groupes = podcast.groupes ? grouper(episodes, podcast.groupes) : null
+  for (const e of episodes) {
+    delete e.saison
+    delete e.typeEpisode
+  }
+  // « serial » = série à écouter dans l'ordre (épisode 1, 2, 3…)
   const serie = texte(premier(channel['itunes:type'])).trim().toLowerCase() === 'serial'
-  return { titreFlux: texte(channel.title).trim(), image: imageFlux, serie, episodes: episodes.slice(0, MAX_EPISODES_PAR_PODCAST) }
+  return { titreFlux: texte(channel.title).trim(), image: imageFlux, serie, groupes, episodes: episodes.slice(0, MAX_EPISODES_PAR_PODCAST) }
+}
+
+// ---------- groupes d'épisodes ----------
+
+/** « ÉPISODE 12 - … », « Episode 3 — … » → 12, 3 (le numéro du titre, plus fiable que celui du flux). */
+const numeroDuTitre = (titre) => Number(/^\s*[ée]pisode\s*(\d+)/i.exec(titre)?.[1]) || null
+
+/**
+ * Range chaque épisode dans un groupe, selon la règle `groupes` du podcast dans podcasts.json :
+ *  - `themes` : [{ id, titre, emoji, motif (regex sur le titre), types (itunes:episodeType) }], testés dans l'ordre ;
+ *  - `saisons` : libellé des saisons (itunes:season), « {annee} » et « {n} » sont remplacés.
+ *    Un épisode sans saison prend celle de l'épisode daté le plus proche.
+ * Ajoute à chaque épisode `groupe` (id) et `numero` (ordre de lecture dans le groupe).
+ */
+function grouper(episodes, regle) {
+  const avecSaison = episodes.filter((e) => e.saison)
+  const temps = (e) => (e.date ? Date.parse(e.date) : 0)
+  const groupes = new Map()
+  const ajouterGroupe = (id, titre, emoji) => groupes.get(id) ?? groupes.set(id, { id, titre, emoji, annees: [] }).get(id)
+
+  for (const e of episodes) {
+    e.numero = numeroDuTitre(e.titre)
+    const theme = (regle.themes ?? []).find((t) => (t.motif && new RegExp(t.motif, 'i').test(e.titre)) || t.types?.includes(e.typeEpisode))
+    if (theme) {
+      ajouterGroupe(theme.id, theme.titre, theme.emoji ?? null)
+      e.groupe = theme.id
+      continue
+    }
+    if (regle.saisons) {
+      let saison = e.saison
+      if (!saison && avecSaison.length) saison = avecSaison.reduce((m, x) => (Math.abs(temps(x) - temps(e)) < Math.abs(temps(m) - temps(e)) ? x : m)).saison
+      if (saison) {
+        const g = ajouterGroupe(`saison-${saison}`, null, regle.emojiSaisons ?? null)
+        g.saison = saison
+        if (e.date) g.annees.push(e.date.slice(0, 4))
+        e.groupe = g.id
+        continue
+      }
+    }
+    ajouterGroupe('autres', regle.autres ?? 'Autres épisodes', null)
+    e.groupe = 'autres'
+  }
+
+  const liste = [...groupes.values()]
+  for (const g of liste) {
+    if (g.saison) {
+      // l'année la plus fréquente de la saison (une date aberrante ne change pas le libellé)
+      const compte = {}
+      for (const a of g.annees) compte[a] = (compte[a] ?? 0) + 1
+      const annee = Object.entries(compte).sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+      g.titre = regle.saisons.replace('{annee}', annee).replace('{n}', g.saison)
+    }
+  }
+  // Saisons de la plus récente à la plus ancienne, puis les thèmes dans l'ordre de la règle, puis « autres ».
+  const rang = (g) => (g.saison ? -g.saison : g.id === 'autres' ? 1e6 : 1e3 + (regle.themes ?? []).findIndex((t) => t.id === g.id))
+  return liste.sort((a, b) => rang(a) - rang(b)).map(({ id, titre, emoji }) => ({ id, titre, emoji }))
 }
 
 // ---------- dédoublonnage ----------
@@ -260,12 +325,12 @@ async function main() {
       try {
         const flux = lireFlux(await telecharger(feedUrl), p)
         episodesParPodcast.set(p.id, flux.episodes)
-        etat.push({ ...base, image: base.image ?? flux.image, serie: flux.serie, statut: 'ok', nbEpisodes: flux.episodes.length })
+        etat.push({ ...base, image: base.image ?? flux.image, serie: flux.serie, groupes: flux.groupes, statut: 'ok', nbEpisodes: flux.episodes.length })
       } catch (e) {
         const anciens = precedent?.episodes?.filter((ep) => ep.podcastId === p.id) ?? []
         const ancienEtat = precedent?.podcasts?.find((x) => x.id === p.id)
         episodesParPodcast.set(p.id, anciens.map((ep) => ({ ...ep, guid: ep.guid ?? ep.id })))
-        etat.push({ ...base, image: base.image ?? ancienEtat?.image ?? null, serie: ancienEtat?.serie ?? false, statut: 'erreur', message: e.message, nbEpisodes: anciens.length })
+        etat.push({ ...base, image: base.image ?? ancienEtat?.image ?? null, serie: ancienEtat?.serie ?? false, groupes: ancienEtat?.groupes ?? null, statut: 'erreur', message: e.message, nbEpisodes: anciens.length })
       }
     }),
   )
@@ -278,6 +343,17 @@ async function main() {
   for (const ep of episodes) compte.set(ep.podcastId, (compte.get(ep.podcastId) ?? 0) + 1)
   const podcasts = catalogue.podcasts.map((p) => {
     const e = etat.find((x) => x.id === p.id)
+    if (!e.groupes) delete e.groupes
+    else {
+      // image et nombre d'épisodes de chaque groupe, après dédoublonnage ; les groupes vides disparaissent
+      const eps = episodes.filter((x) => x.podcastId === p.id)
+      e.groupes = e.groupes
+        .map((g) => {
+          const dans = eps.filter((x) => x.groupe === g.id).sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0) || (a.date ?? '').localeCompare(b.date ?? ''))
+          return { ...g, nb: dans.length, image: dans.find((x) => x.image)?.image ?? null }
+        })
+        .filter((g) => g.nb > 0)
+    }
     return { ...e, nbEpisodes: compte.get(p.id) ?? 0 }
   })
 

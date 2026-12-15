@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDate, formatDuree, type Index } from '../data'
 import { estTelecharge, useHorsLigne } from '../offline'
-import { episodesDuPodcast, lecteur, suiteDe, useLecteur } from '../player'
+import { episodesDuGroupe, episodesDuPodcast, lecteur, suiteDe, useLecteur } from '../player'
 import { avatarProfil, choisirProfil, estNouveau, podcastsVisibles, profil, useStore } from '../store'
 import type { Episode } from '../types'
 import { Coche, Etoile, Fleche, Horloge, Lecture, Pause, Retour } from './Icones'
@@ -101,8 +101,16 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
   const enLigne = useEnLigne()
   const recents = podcastId === RECENTS
   const podcast = recents ? undefined : idx.podcasts.get(podcastId)
+  const groupes = podcast?.groupes?.length ? podcast.groupes : null
+  // Groupe ouvert : celui de l'épisode en cours s'il est de ce podcast, sinon le premier (le plus récent).
+  const [groupe, setGroupe] = useState(() => {
+    const enCours = l.episode?.podcastId === podcastId ? l.episode.groupe : undefined
+    return groupes?.find((g) => g.id === enCours)?.id ?? groupes?.[0].id ?? null
+  })
   // Le catalogue est déjà trié du plus récent au plus ancien.
-  const liste = recents
+  const liste = groupe
+    ? episodesDuGroupe(idx, podcastId, groupe)
+    : recents
     ? (() => {
         const visibles = new Set(podcastsVisibles(idx.catalogue, profilId).map((p) => p.id))
         return idx.catalogue.episodes.filter((e) => visibles.has(e.podcastId))
@@ -123,6 +131,12 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [podcastId])
+
+  const changerGroupe = (id: string) => {
+    setGroupe(id)
+    setNb(PAR_PAGE)
+    window.scrollTo(0, 0)
+  }
 
   const p = profil(profilId)
   const jouer = (ep: Episode) => {
@@ -147,6 +161,20 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
         <h1 className="entete-titre">{recents ? 'Les plus récents' : podcast?.titre}</h1>
       </header>
 
+      {groupes && (
+        <nav className="groupes" aria-label="Groupes d'épisodes">
+          {groupes.map((g) => (
+            <button key={g.id} className={`groupe${g.id === groupe ? ' actif' : ''}`} onClick={() => changerGroupe(g.id)} aria-pressed={g.id === groupe}>
+              <span className="groupe-image">
+                <Vignette src={g.image ?? podcast?.image ?? null} />
+                {g.emoji && <span className="groupe-emoji">{g.emoji}</span>}
+              </span>
+              <span className="groupe-titre">{g.titre}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
       <div className="grille grille-episodes">
         {liste.slice(0, nb).map((ep) => {
           const telecharge = estTelecharge(ep.id)
@@ -158,6 +186,7 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
             <button key={ep.id} className={`tuile tuile-episode${ecoute ? ' ecoute' : ''}${courant ? ' courant' : ''}`} disabled={indispo} onClick={() => jouer(ep)}>
               <span className="tuile-image">
                 <Vignette src={idx.image(ep)} />
+                {groupe && ep.numero ? <span className="badge-numero" aria-hidden>{ep.numero}</span> : null}
                 {estNouveau(profilId, ep) && (
                   <span className="badge-nouveau" aria-label="Nouveau">
                     <Etoile taille={18} />

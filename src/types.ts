@@ -11,7 +11,11 @@ export type Podcast = {
   message?: string
   nbEpisodes: number
   serie?: boolean
+  /** Rangement des épisodes (ex. « Noël 2024 »), défini par la règle `groupes` de podcasts.json. */
+  groupes?: GroupeEpisodes[]
 }
+
+export type GroupeEpisodes = { id: string; titre: string; emoji: string | null; nb: number; image: string | null }
 
 export type Episode = {
   id: string
@@ -23,6 +27,9 @@ export type Episode = {
   type: string
   taille: number | null
   image?: string
+  /** id du groupe (podcasts avec `groupes`) et ordre de lecture dans ce groupe */
+  groupe?: string
+  numero?: number | null
 }
 
 export type Catalogue = {
