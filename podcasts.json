@@ -192,6 +192,19 @@
         "grand"
       ],
       "remarque": "Ajouté depuis l'app le 2026-11-27."
+    },
+    {
+      "id": "alma-studio",
+      "titre": "Alma Studio",
+      "producteur": "Alma Studio",
+      "appleId": 1746939628,
+      "verifie": true,
+      "feedUrl": null,
+      "profils": [
+        "petit",
+        "grand"
+      ],
+      "remarque": "2–10 ans. Vitrine de l'app Alma Studio : 1er épisode de chaque série seulement (48 épisodes, plus mis à jour depuis juin 2024)."
     }
   ]
 }
