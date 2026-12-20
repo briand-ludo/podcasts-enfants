@@ -57,6 +57,15 @@ h1, h2, h3 { margin: 0; }
 /* ---------- en-têtes ---------- */
 .entete { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; min-height: 64px; }
 .entete-titre { font-size: 20px; font-weight: 800; line-height: 1.15; }
+.bouton-recherche { margin-left: auto; }
+.champ-recherche {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 56px;
+  background: var(--carte); border-radius: 28px; box-shadow: 0 2px 0 var(--trait); color: var(--doux);
+}
+.champ-recherche input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 17px; color: var(--texte); -webkit-user-select: text; user-select: text; }
+.champ-recherche input::-webkit-search-cancel-button { display: none; }
+.champ-recherche button { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--trait); color: var(--texte); }
+.resultat-recherche { margin: -4px 4px 12px; font-size: 14px; color: var(--doux); }
 .entete-image { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; }
 .bouton-rond { width: 56px; height: 56px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--carte); box-shadow: 0 2px 0 var(--trait); }
 .pastille-profil { width: 64px; height: 64px; border-radius: 50%; background: var(--couleur); display: grid; place-items: center; font-size: 38px; overflow: hidden; border: 4px solid #fff; box-shadow: 0 3px 0 var(--trait); }

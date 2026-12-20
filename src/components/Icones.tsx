@@ -32,6 +32,8 @@ export const Engrenage = ({ taille = 24 }: P) =>
   )
 export const Retour = ({ taille = 24 }: P) => svg(taille, <path d="M15.4 4.6a1.5 1.5 0 0 1 0 2.1L10.1 12l5.3 5.3a1.5 1.5 0 1 1-2.1 2.1l-6.4-6.3a1.5 1.5 0 0 1 0-2.2l6.4-6.3a1.5 1.5 0 0 1 2.1 0Z" />)
 export const Bas = ({ taille = 24 }: P) => svg(taille, <path d="M4.6 8.6a1.5 1.5 0 0 1 2.1 0l5.3 5.3 5.3-5.3a1.5 1.5 0 1 1 2.1 2.1l-6.3 6.4a1.5 1.5 0 0 1-2.2 0l-6.3-6.4a1.5 1.5 0 0 1 0-2.1Z" />)
+export const Loupe = ({ taille = 24 }: P) =>
+  svg(taille, <path d="M10.5 3a7.5 7.5 0 0 1 6 12l4.3 4.3-1.8 1.8-4.3-4.3A7.5 7.5 0 1 1 10.5 3Zm0 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z" />)
 export const Plus = ({ taille = 24 }: P) => svg(taille, <path d="M10.6 4h2.8v6.6H20v2.8h-6.6V20h-2.8v-6.6H4v-2.8h6.6Z" />)
 export const Croix = ({ taille = 24 }: P) => svg(taille, <path d="m6.3 4.3 5.7 5.7 5.7-5.7 2 2-5.7 5.7 5.7 5.7-2 2-5.7-5.7-5.7 5.7-2-2 5.7-5.7-5.7-5.7Z" />)
 export const Coche = ({ taille = 24 }: P) => svg(taille, <path d="M20 6.5 9.5 17 4 11.5l1.8-1.8 3.7 3.7 8.7-8.7Z" />)

@@ -1,13 +1,32 @@
-import { useEffect, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { formatDate, formatDuree, type Index } from '../data'
 import { estTelecharge, useHorsLigne } from '../offline'
 import { episodesDuGroupe, episodesDuPodcast, lecteur, suiteDe, useLecteur } from '../player'
 import { avatarProfil, choisirProfil, estNouveau, podcastsVisibles, profil, useStore } from '../store'
 import type { Episode } from '../types'
-import { Coche, Etoile, Fleche, Horloge, Lecture, Pause, Plus, Retour } from './Icones'
+import { Coche, Croix, Etoile, Fleche, Horloge, Loupe, Lecture, Pause, Plus, Retour } from './Icones'
 
 /** Pseudo-podcast : tous les épisodes visibles du profil, du plus récent au plus ancien. */
 export const RECENTS = '__recents'
+/** Pseudo-podcast : recherche dans les épisodes visibles du profil. */
+export const RECHERCHE = '__recherche'
+
+/** minuscules, sans accents ni ponctuation : « Noël » ≈ « noel » */
+const normaliser = (s: string) =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+/** Tous les mots tapés doivent se trouver dans le titre de l'épisode ou celui de son podcast. */
+function rechercher(idx: Index, episodes: Episode[], texte: string): Episode[] {
+  const mots = normaliser(texte).split(' ').filter(Boolean)
+  if (!mots.length) return []
+  const titresPodcasts = new Map<string, string>()
+  return episodes.filter((e) => {
+    let tp = titresPodcasts.get(e.podcastId)
+    if (tp == null) titresPodcasts.set(e.podcastId, (tp = normaliser(idx.podcasts.get(e.podcastId)?.titre ?? '')))
+    const t = normaliser(e.titre) + ' ' + tp
+    return mots.every((m) => t.includes(m))
+  })
+}
 
 function useEnLigne() {
   const [enLigne, set] = useState(navigator.onLine)
@@ -40,6 +59,9 @@ export function EcranAccueil({ idx, profilId, ouvrirPodcast, ouvrirLecteur }: { 
       <header className="entete">
         <button className="pastille-profil" onClick={() => choisirProfil(undefined)} aria-label="Changer de profil">
           {photo ? <img src={photo} alt="" /> : avatarProfil(c, profilId)}
+        </button>
+        <button className="bouton-rond bouton-recherche" onClick={() => ouvrirPodcast(RECHERCHE)} aria-label="Chercher un épisode">
+          <Loupe taille={30} />
         </button>
       </header>
 
@@ -100,7 +122,10 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
   const l = useLecteur()
   const enLigne = useEnLigne()
   const recents = podcastId === RECENTS
-  const podcast = recents ? undefined : idx.podcasts.get(podcastId)
+  const recherche = podcastId === RECHERCHE
+  const [texte, setTexte] = useState('')
+  const texteDiffere = useDeferredValue(texte)
+  const podcast = recents || recherche ? undefined : idx.podcasts.get(podcastId)
   const groupes = podcast?.groupes?.length ? podcast.groupes : null
   // Groupe ouvert : celui de l'épisode en cours s'il est de ce podcast, sinon le premier (le plus récent).
   const [groupe, setGroupe] = useState(() => {
@@ -110,10 +135,11 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
   // Le catalogue est déjà trié du plus récent au plus ancien.
   const liste = groupe
     ? episodesDuGroupe(idx, podcastId, groupe)
-    : recents
+    : recents || recherche
     ? (() => {
         const visibles = new Set(podcastsVisibles(idx.catalogue, profilId).map((p) => p.id))
-        return idx.catalogue.episodes.filter((e) => visibles.has(e.podcastId))
+        const tous = idx.catalogue.episodes.filter((e) => visibles.has(e.podcastId))
+        return recherche ? rechercher(idx, tous, texteDiffere) : tous
       })()
     : episodesDuPodcast(idx, podcastId)
   const [nb, setNb] = useState(PAR_PAGE)
@@ -151,14 +177,34 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
         <button className="bouton-rond" onClick={retour} aria-label="Retour">
           <Retour taille={30} />
         </button>
-        {recents ? (
+        {recherche ? (
+          <label className="champ-recherche">
+            <Loupe taille={22} />
+            <input
+              type="search"
+              value={texte}
+              onChange={(e) => (setTexte(e.target.value), setNb(PAR_PAGE))}
+              placeholder="Chercher un épisode"
+              autoFocus
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            />
+            {texte && (
+              <button type="button" onClick={() => setTexte('')} aria-label="Effacer">
+                <Croix taille={16} />
+              </button>
+            )}
+          </label>
+        ) : recents ? (
           <span className="entete-image vignette-recents">
             <Horloge taille={32} />
           </span>
         ) : (
           <Vignette src={podcast?.image ?? null} className="entete-image" />
         )}
-        <h1 className="entete-titre">{recents ? 'Les plus récents' : podcast?.titre}</h1>
+        {!recherche && <h1 className="entete-titre">{recents ? 'Les plus récents' : podcast?.titre}</h1>}
       </header>
 
       {groupes && (
@@ -173,6 +219,10 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
             </button>
           ))}
         </nav>
+      )}
+
+      {recherche && texteDiffere.trim() && (
+        <p className="resultat-recherche">{liste.length ? `${liste.length} épisode${liste.length > 1 ? 's' : ''}` : 'Aucun épisode trouvé'}</p>
       )}
 
       <div className="grille grille-episodes">
