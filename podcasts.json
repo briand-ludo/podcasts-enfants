@@ -222,8 +222,79 @@
         "saisons": "Noël {annee}",
         "emojiSaisons": "🎄",
         "themes": [
-          { "id": "dimanche", "titre": "Les histoires du dimanche soir", "emoji": "🌙", "motif": "dimanche soir" },
-          { "id": "bonus", "titre": "Bonus et surprises", "emoji": "🎁", "motif": "teasing|épisode surprise|découvrez", "types": ["bonus", "trailer"] }
+          {
+            "id": "dimanche",
+            "titre": "Les histoires du dimanche soir",
+            "emoji": "🌙",
+            "motif": "dimanche soir"
+          },
+          {
+            "id": "bonus",
+            "titre": "Bonus et surprises",
+            "emoji": "🎁",
+            "motif": "teasing|épisode surprise|découvrez",
+            "types": [
+              "bonus",
+              "trailer"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rodolphe-et-gala",
+      "titre": "Les Aventures de Rodolphe et Gala",
+      "producteur": "Cecilia Dorai & Studio Fantask",
+      "appleId": 1509423716,
+      "verifie": true,
+      "feedUrl": null,
+      "profils": [
+        "petit",
+        "grand"
+      ],
+      "remarque": "Série de science-fiction pour enfants (≈ 10 min) : 13 saisons de 8 à 10 épisodes, plus le Journal, les messages des auditeurs et des bonus. Épisodes classés par saison, dans l'ordre.",
+      "groupes": {
+        "saisons": "Saison {n}",
+        "emojiSaisons": "🚀",
+        "motifSaison": "^\\s*S(\\d+)\\b",
+        "motifNumero": "\\bEP\\s*(\\d+)",
+        "saisonManquante": "autres",
+        "autres": "Bonus et surprises",
+        "emojiAutres": "🎁",
+        "themes": [
+          {
+            "id": "autres",
+            "titre": "Bonus et surprises",
+            "emoji": "🎁",
+            "motif": "extrait|trailer|bande[- ]annonce",
+            "types": [
+              "trailer"
+            ]
+          },
+          {
+            "id": "noel",
+            "titre": "Spécial Noël",
+            "emoji": "🎄",
+            "motif": "^(?!\\s*S\\d).*noël"
+          },
+          {
+            "id": "journal",
+            "titre": "Le Journal de Rodolphe et Gala",
+            "emoji": "📔",
+            "motif": "journal de rodolphe"
+          },
+          {
+            "id": "tata",
+            "titre": "Tata Rodolpha raconte",
+            "emoji": "📖",
+            "motif": "tata rodolpha"
+          },
+          {
+            "id": "repondeur",
+            "titre": "Rodolphe vous répond",
+            "emoji": "☎️",
+            "motif": "vous répond|répondeur|nouveau message|message de rodolphe"
+          }
         ]
       }
     }

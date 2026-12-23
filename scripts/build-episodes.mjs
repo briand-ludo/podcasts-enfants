@@ -194,18 +194,24 @@ const numeroDuTitre = (titre) => Number(/^\s*[ée]pisode\s*(\d+)/i.exec(titre)?.
  * Range chaque épisode dans un groupe, selon la règle `groupes` du podcast dans podcasts.json :
  *  - `themes` : [{ id, titre, emoji, motif (regex sur le titre), types (itunes:episodeType) }], testés dans l'ordre ;
  *  - `saisons` : libellé des saisons (itunes:season), « {annee} » et « {n} » sont remplacés.
- *    Un épisode sans saison prend celle de l'épisode daté le plus proche.
+ *    `motifSaison` / `motifNumero` : regex sur le titre (1er groupe = le nombre) si le flux ne les donne pas.
+ *    Un épisode sans saison prend celle de l'épisode daté le plus proche,
+ *    sauf avec `saisonManquante: "autres"` : il va alors dans le groupe « autres » (libellé `autres`).
  * Ajoute à chaque épisode `groupe` (id) et `numero` (ordre de lecture dans le groupe).
  */
-function grouper(episodes, regle) {
+export function grouper(episodes, regle) {
+  const extraire = (motif, titre) => (motif ? Number(new RegExp(motif, 'i').exec(titre)?.[1]) || null : null)
+  for (const e of episodes) e.saison ||= extraire(regle.motifSaison, e.titre.normalize('NFC'))
   const avecSaison = episodes.filter((e) => e.saison)
   const temps = (e) => (e.date ? Date.parse(e.date) : 0)
   const groupes = new Map()
   const ajouterGroupe = (id, titre, emoji) => groupes.get(id) ?? groupes.set(id, { id, titre, emoji, annees: [] }).get(id)
 
   for (const e of episodes) {
-    e.numero = numeroDuTitre(e.titre)
-    const theme = (regle.themes ?? []).find((t) => (t.motif && new RegExp(t.motif, 'i').test(e.titre)) || t.types?.includes(e.typeEpisode))
+    e.numero = extraire(regle.motifNumero, e.titre) ?? numeroDuTitre(e.titre)
+    // NFC : un « é » peut arriver décomposé (e + accent) et ne plus correspondre au motif
+    const titreNfc = e.titre.normalize('NFC')
+    const theme = (regle.themes ?? []).find((t) => (t.motif && new RegExp(t.motif.normalize('NFC'), 'i').test(titreNfc)) || t.types?.includes(e.typeEpisode))
     if (theme) {
       ajouterGroupe(theme.id, theme.titre, theme.emoji ?? null)
       e.groupe = theme.id
@@ -213,7 +219,7 @@ function grouper(episodes, regle) {
     }
     if (regle.saisons) {
       let saison = e.saison
-      if (!saison && avecSaison.length) saison = avecSaison.reduce((m, x) => (Math.abs(temps(x) - temps(e)) < Math.abs(temps(m) - temps(e)) ? x : m)).saison
+      if (!saison && avecSaison.length && regle.saisonManquante !== 'autres') saison = avecSaison.reduce((m, x) => (Math.abs(temps(x) - temps(e)) < Math.abs(temps(m) - temps(e)) ? x : m)).saison
       if (saison) {
         const g = ajouterGroupe(`saison-${saison}`, null, regle.emojiSaisons ?? null)
         g.saison = saison
@@ -222,7 +228,7 @@ function grouper(episodes, regle) {
         continue
       }
     }
-    ajouterGroupe('autres', regle.autres ?? 'Autres épisodes', null)
+    ajouterGroupe('autres', regle.autres ?? 'Autres épisodes', regle.emojiAutres ?? null)
     e.groupe = 'autres'
   }
 
