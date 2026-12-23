@@ -194,15 +194,16 @@ const numeroDuTitre = (titre) => Number(/^\s*[ée]pisode\s*(\d+)/i.exec(titre)?.
  * Range chaque épisode dans un groupe, selon la règle `groupes` du podcast dans podcasts.json :
  *  - `themes` : [{ id, titre, emoji, motif (regex sur le titre), types (itunes:episodeType) }], testés dans l'ordre ;
  *  - `saisons` : libellé des saisons (itunes:season), « {annee} » et « {n} » sont remplacés.
- *    `motifSaison` / `motifNumero` : regex sur le titre (1er groupe = le nombre), prioritaires sur le flux.
+ *    `motifSaison` / `motifNumero` : regex sur le titre (1er groupe = le nombre) ; avec `motifSaison`, itunes:season est ignoré.
  *    Un épisode sans saison prend celle de l'épisode daté le plus proche,
  *    sauf avec `saisonManquante: "autres"` : il va alors dans le groupe « autres » (libellé `autres`).
  * Ajoute à chaque épisode `groupe` (id) et `numero` (ordre de lecture dans le groupe).
  */
 export function grouper(episodes, regle) {
   const extraire = (motif, titre) => (motif ? Number(new RegExp(motif, 'i').exec(titre)?.[1]) || null : null)
-  // Le titre (« S03 ▪ EP02 ») passe avant itunes:season, souvent faux ou absent dans les flux.
-  for (const e of episodes) e.saison = extraire(regle.motifSaison, e.titre.normalize('NFC')) ?? e.saison
+  // Avec un motif, seule la saison du titre (« S03 ▪ EP02 ») compte : itunes:season est souvent faux
+  // (Rodolphe et Gala marque « saison 1 » ses hors-séries).
+  if (regle.motifSaison) for (const e of episodes) e.saison = extraire(regle.motifSaison, e.titre.normalize('NFC'))
   const avecSaison = episodes.filter((e) => e.saison)
   const temps = (e) => (e.date ? Date.parse(e.date) : 0)
   const groupes = new Map()
