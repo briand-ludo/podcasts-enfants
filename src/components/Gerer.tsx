@@ -4,6 +4,7 @@ import { espaceUtilise, oublierBlocages, stockagePersistant, supprimer, useHorsL
 import { avatarProfil, estVisible, modifierProfil, nomProfil, profil, useStore } from '../store'
 import { SectionAjout } from './AjoutPodcast'
 import { Retour, Voiture } from './Icones'
+import { effacerJournal, lireJournal } from '../player'
 
 const AVATARS = ['🐻', '🦊', '🐰', '🐱', '🐶', '🐼', '🦁', '🐸', '🐵', '🦄', '🐯', '🐨', '🐧', '🐢', '🦖', '🚀']
 
@@ -24,6 +25,7 @@ export function EcranGerer({ idx, fermer, pourLaRoute }: Props) {
       <SectionHorsLigne idx={idx} pourLaRoute={pourLaRoute} />
       <SectionAjout idx={idx} />
       <SectionCatalogue idx={idx} />
+      <SectionJournal />
     </div>
   )
 }
@@ -196,6 +198,34 @@ function SectionHorsLigne({ idx, pourLaRoute }: { idx: Index; pourLaRoute: () =>
 }
 
 // ---------- état du catalogue ----------
+
+function SectionJournal() {
+  const [ouvert, setOuvert] = useState(false)
+  const [lignes, setLignes] = useState(() => lireJournal())
+  return (
+    <section className="carte">
+      <h2>Journal du lecteur</h2>
+      <p className="aide">Si un épisode ne s'enchaîne pas, ouvre ce journal juste après : il dit ce qui s'est passé. Il reste sur cet iPhone.</p>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="bouton-secondaire" onClick={() => (setLignes(lireJournal()), setOuvert((v) => !v))}>
+          {ouvert ? 'Masquer' : `Voir (${lignes.length})`}
+        </button>
+        {ouvert && lignes.length > 0 && (
+          <button className="bouton-secondaire danger" onClick={() => (effacerJournal(), setLignes([]))}>
+            Effacer
+          </button>
+        )}
+      </div>
+      {ouvert && (
+        <pre className="journal">
+          {lignes.length
+            ? [...lignes].reverse().map((l) => `${new Date(l.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })}  ${l.m}`).join('\n')
+            : 'Rien pour l’instant.'}
+        </pre>
+      )}
+    </section>
+  )
+}
 
 function SectionCatalogue({ idx }: { idx: Index }) {
   const c = idx.catalogue

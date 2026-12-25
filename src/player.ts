@@ -20,6 +20,33 @@ export type EtatLecteur = {
 }
 
 const RECUL = 15
+const CLE_JOURNAL = 'journal-lecteur'
+
+/** Petit journal local (jamais envoyé) pour comprendre une lecture qui ne s'enchaîne pas. */
+export function journal(msg: string) {
+  try {
+    const l = JSON.parse(localStorage.getItem(CLE_JOURNAL) ?? '[]') as { t: number; m: string }[]
+    l.push({ t: Date.now(), m: msg })
+    localStorage.setItem(CLE_JOURNAL, JSON.stringify(l.slice(-60)))
+  } catch {
+    /* stockage indisponible */
+  }
+}
+export function lireJournal(): { t: number; m: string }[] {
+  try {
+    return JSON.parse(localStorage.getItem(CLE_JOURNAL) ?? '[]')
+  } catch {
+    return []
+  }
+}
+export function effacerJournal() {
+  try {
+    localStorage.removeItem(CLE_JOURNAL)
+  } catch {
+    /* ignoré */
+  }
+}
+const court = (titre?: string) => (titre ?? '?').slice(0, 40)
 const SEUIL_ECOUTE = 0.95 // au-delà de 95 %, l'épisode compte comme écouté
 
 class Lecteur {
@@ -28,6 +55,13 @@ class Lecteur {
   private abonnes = new Set<() => void>()
   private derniereSauvegarde = 0
   private positionACharger: number | null = null
+  /** L'utilisateur veut que ça joue (faux après une pause demandée ou le minuteur). */
+  private veutJouer = false
+  /** Épisode dont la fin a déjà été traitée (évite un double « suivant »). */
+  private finTraitee?: string
+  private dernierTemps = 0
+  private immobileDepuis = 0
+  private essaisReseau = 0
   etat: EtatLecteur = { enLecture: false, attente: false, temps: 0, duree: 0, minuteur: null }
 
   constructor() {
@@ -37,7 +71,13 @@ class Lecteur {
     a.addEventListener('pause', () => {
       this.maj({ enLecture: false })
       this.sauverPosition(true)
+      // iOS met parfois en pause à la toute fin sans envoyer « ended » (publicités insérées, durée annoncée fausse).
+      if (this.veutJouer && !a.ended && a.duration && a.currentTime >= a.duration - 1.5) {
+        journal(`pause à la fin sans « ended » : ${court(this.etat.episode?.titre)}`)
+        this.surFin()
+      }
     })
+    a.addEventListener('stalled', () => this.veutJouer && journal(`réseau lent (stalled) à ${Math.round(a.currentTime)} s`))
     a.addEventListener('waiting', () => this.maj({ attente: true }))
     a.addEventListener('playing', () => this.maj({ attente: false }))
     a.addEventListener('canplay', () => this.maj({ attente: false }))
@@ -54,6 +94,21 @@ class Lecteur {
     a.addEventListener('ended', () => this.surFin())
     a.addEventListener('error', () => {
       if (!a.src) return
+      journal(`erreur audio ${a.error?.code ?? '?'} sur ${court(this.etat.episode?.titre)}${navigator.onLine ? '' : ' (hors ligne)'}`)
+      // Une coupure réseau : on réessaie une fois, au même endroit.
+      if (this.veutJouer && navigator.onLine && this.essaisReseau < 1 && this.etat.episode) {
+        this.essaisReseau++
+        const ep = this.etat.episode
+        const t = a.currentTime
+        setTimeout(() => {
+          if (this.etat.episode?.id !== ep.id) return
+          journal('nouvel essai après erreur')
+          this.positionACharger = t > 5 ? t : null
+          a.src = estTelecharge(ep.id) ? urlLocale(ep.id) : ep.audio
+          this.lecture()
+        }, 1500)
+        return
+      }
       this.maj({
         enLecture: false,
         attente: false,
@@ -61,6 +116,8 @@ class Lecteur {
       })
     })
     this.installerMediaSession()
+    // Filet de sécurité : lecture figée à quelques secondes de la fin → on passe au suivant.
+    setInterval(() => this.surveiller(), 2000)
     // L'app peut être fermée à tout moment : on note la position exacte en partant.
     const auRevoir = () => this.sauverPosition(true)
     addEventListener('pagehide', auRevoir)
@@ -126,13 +183,25 @@ class Lecteur {
     if (pid) modifierProfil(pid, (p) => ({ aSuivre: (p.aSuivre ?? []).filter((id) => id !== episodeId) }), true)
   }
 
-  lecture() {
+  lecture(essai = 0) {
     if (!this.audio.src) return
+    this.veutJouer = true
+    const id = this.etat.episode?.id
     this.audio.play().catch((e) => {
-      if (e?.name !== 'AbortError') this.maj({ enLecture: false })
+      if (e?.name === 'AbortError') return
+      journal(`lecture refusée (${e?.name ?? e}) : ${court(this.etat.episode?.titre)}${document.visibilityState === 'hidden' ? ' [écran éteint]' : ''}`)
+      // iOS refuse parfois le premier play() du suivant : on réessaie une fois quand l'audio est prêt.
+      if (essai === 0 && this.veutJouer) {
+        const reessayer = () => this.etat.episode?.id === id && this.veutJouer && this.audio.paused && this.lecture(1)
+        this.audio.addEventListener('canplay', reessayer, { once: true })
+        setTimeout(reessayer, 1500)
+        return
+      }
+      this.maj({ enLecture: false })
     })
   }
   pause() {
+    this.veutJouer = false
     this.audio.pause()
   }
   basculer() {
@@ -158,7 +227,8 @@ class Lecteur {
     const prochain = manuelle[0] ?? auto[0]
     const ep = prochain ? this.idx!.episodes.get(prochain)! : undefined
     if (!ep) {
-      this.audio.pause()
+      journal('plus rien à enchaîner (file vide)')
+      this.pause()
       return
     }
     modifierProfil(pid, () => (manuelle.length ? { courant: ep.id, aSuivre: manuelle.slice(1) } : { courant: ep.id, file: auto.slice(1) }), true)
@@ -179,6 +249,11 @@ class Lecteur {
 
   private charger(ep: Episode, autoplay: boolean) {
     const pid = this.etat.profilId!
+    if (autoplay) journal(`lance : ${court(ep.titre)}`)
+    this.finTraitee = undefined
+    this.essaisReseau = 0
+    this.dernierTemps = -1
+    this.immobileDepuis = Date.now()
     const p = profil(pid)
     const deja = p.ecoutes[ep.id] ? 0 : (p.positions[ep.id] ?? 0)
     this.positionACharger = deja > 5 ? deja - 2 : null // on recule de 2 s pour reprendre le fil
@@ -200,6 +275,22 @@ class Lecteur {
     }
   }
 
+  private surveiller() {
+    const a = this.audio
+    if (!this.veutJouer || !a.src || !a.duration || !Number.isFinite(a.duration)) return
+    const now = Date.now()
+    if (a.currentTime !== this.dernierTemps) {
+      this.dernierTemps = a.currentTime
+      this.immobileDepuis = now
+      return
+    }
+    if (now - this.immobileDepuis > 8000 && a.currentTime >= a.duration - 5) {
+      journal(`bloqué à ${Math.round(a.currentTime)}/${Math.round(a.duration)} s : on passe au suivant`)
+      this.immobileDepuis = now
+      this.surFin()
+    }
+  }
+
   private sauverPosition(force = false) {
     const { profilId: pid, episode: ep } = this.etat
     if (!pid || !ep || !this.audio.duration) return
@@ -216,6 +307,9 @@ class Lecteur {
 
   private surFin() {
     const { profilId: pid, episode: ep, minuteur } = this.etat
+    if (ep && this.finTraitee === ep.id) return
+    this.finTraitee = ep?.id
+    journal(`fin : ${court(ep?.titre)}`)
     if (pid && ep) {
       modifierProfil(
         pid,
@@ -229,6 +323,7 @@ class Lecteur {
     }
     if (minuteur?.type === 'episode') {
       // Minuteur « fin de l'épisode » : on prépare le suivant sans le lancer.
+      this.veutJouer = false
       this.maj({ minuteur: null })
       this.suivant(false)
       return
