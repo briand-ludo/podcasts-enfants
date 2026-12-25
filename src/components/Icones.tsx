@@ -19,6 +19,14 @@ export const Recul15 = ({ taille = 24 }: P) =>
       <text x="12.2" y="16.4" fontSize="7.2" fontWeight="800" textAnchor="middle" fontFamily="system-ui">15</text>
     </>,
   )
+export const Avance15 = ({ taille = 24 }: P) =>
+  svg(
+    taille,
+    <>
+      <path transform="matrix(-1 0 0 1 24 0)" d="M12 4a8 8 0 1 1-7.75 10h2.1A6 6 0 1 0 12 6v3L7.5 5 12 1v3Z" />
+      <text x="11.8" y="16.4" fontSize="7.2" fontWeight="800" textAnchor="middle" fontFamily="system-ui">15</text>
+    </>,
+  )
 export const Lune = ({ taille = 24 }: P) => svg(taille, <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />)
 export const Voiture = ({ taille = 24 }: P) =>
   svg(

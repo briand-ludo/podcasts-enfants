@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatTemps, type Index } from '../data'
 import { profil, useStore } from '../store'
 import { lecteur, useLecteur, type Minuteur } from '../player'
-import { Bas, Croix, Lecture, Lune, Pause, Recul15, Suivant } from './Icones'
+import { Avance15, Bas, Croix, Lecture, Lune, Pause, Recul15, Suivant } from './Icones'
 
 /** Re-rend chaque seconde tant que le minuteur tourne. */
 function useTicTac(actif: boolean) {
@@ -122,11 +122,14 @@ export function GrandLecteur({ idx, fermer }: { idx: Index; fermer: () => void }
 
       <div className="commandes">
         <button className="bouton-commande" onClick={() => lecteur.reculer()} aria-label="Reculer de 15 secondes">
-          <Recul15 taille={52} />
+          <Recul15 taille={44} />
         </button>
-        <BoutonLecture taille={84} />
+        <BoutonLecture taille={76} />
+        <button className="bouton-commande" onClick={() => lecteur.avancer()} aria-label="Avancer de 15 secondes">
+          <Avance15 taille={44} />
+        </button>
         <button className="bouton-commande" onClick={() => lecteur.suivant(true)} aria-label="Épisode suivant">
-          <Suivant taille={48} />
+          <Suivant taille={40} />
         </button>
       </div>
 

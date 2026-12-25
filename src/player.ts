@@ -212,6 +212,13 @@ class Lecteur {
     this.audio.currentTime = Math.max(0, this.audio.currentTime - RECUL)
     this.positionMediaSession()
   }
+  /** Avance de 15 s ; près de la fin, on s'arrête juste avant pour que l'épisode se termine normalement. */
+  avancer() {
+    const a = this.audio
+    if (!a.duration) return
+    a.currentTime = Math.max(a.currentTime, Math.min(a.currentTime + RECUL, a.duration - 0.5))
+    this.positionMediaSession()
+  }
   chercher(t: number) {
     this.audio.currentTime = Math.max(0, Math.min(t, this.audio.duration || t))
     this.positionMediaSession()
