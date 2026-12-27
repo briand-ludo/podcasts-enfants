@@ -51,65 +51,105 @@ async function garderImage(url: string | null | undefined) {
   }
 }
 
-async function telechargerUn(ep: Episode, image?: string | null): Promise<'ok' | 'cors' | 'erreur'> {
-  let r: Response
+type Resultat = 'ok' | 'cors' | 'erreur' | 'plein'
+
+/** L'hébergeur répond-il ? Une requête « no-cors » passe même s'il interdit le téléchargement par l'app. */
+async function serveurJoignable(url: string): Promise<boolean> {
+  const stop = new AbortController()
+  const minuterie = setTimeout(() => stop.abort(), 10_000)
   try {
-    r = await fetch(ep.audio, { mode: 'cors', credentials: 'omit' })
+    await fetch(url, { mode: 'no-cors', credentials: 'omit', signal: stop.signal })
+    return true
   } catch {
-    // TypeError sans réponse : refus CORS si on est en ligne (sinon simple coupure réseau)
-    return navigator.onLine ? 'cors' : 'erreur'
+    return false
+  } finally {
+    clearTimeout(minuterie)
+    stop.abort() // on ne voulait que savoir s'il répond, pas le fichier
   }
-  if (!r.ok) return 'erreur'
+}
+
+async function essayer(ep: Episode, image?: string | null): Promise<Resultat> {
+  let blob: Blob
+  try {
+    const r = await fetch(ep.audio, { mode: 'cors', credentials: 'omit' })
+    if (!r.ok) return 'erreur'
+    try {
+      blob = await r.blob()
+    } catch {
+      return 'erreur' // coupure au milieu du fichier
+    }
+  } catch {
+    // Même erreur pour un refus CORS et une coupure : c'est un refus seulement si le serveur répond autrement.
+    return (await serveurJoignable(ep.audio)) ? 'cors' : 'erreur'
+  }
+  try {
+    const cache = await caches.open(CACHE)
+    await cache.put(
+      urlLocale(ep.id),
+      new Response(blob, {
+        headers: { 'Content-Type': ep.type || blob.type || 'audio/mpeg', 'Content-Length': String(blob.size), 'Accept-Ranges': 'bytes' },
+      }),
+    )
+  } catch (e) {
+    return (e as Error)?.name === 'QuotaExceededError' ? 'plein' : 'erreur'
+  }
   await garderImage(image)
-  const blob = await r.blob()
-  const cache = await caches.open(CACHE)
-  await cache.put(
-    urlLocale(ep.id),
-    new Response(blob, {
-      headers: { 'Content-Type': ep.type || blob.type || 'audio/mpeg', 'Content-Length': String(blob.size), 'Accept-Ranges': 'bytes' },
-    }),
-  )
   const telecharges = { ...etat.telecharges, [ep.id]: { taille: blob.size, date: Date.now(), podcastId: ep.podcastId } }
   maj({ telecharges })
   await set('hors-ligne', telecharges)
   return 'ok'
 }
 
-export type Bilan = { ok: number; dejaLa: number; cors: string[]; erreurs: number }
+/**
+ * Une coupure réseau est retentée une fois. Un refus aussi, tout de suite : si le réseau est revenu juste
+ * après la coupure, le serveur « répond » alors qu'il n'avait rien refusé.
+ */
+async function telechargerUn(ep: Episode, image?: string | null): Promise<Resultat> {
+  const res = await essayer(ep, image)
+  if (res === 'ok' || res === 'plein') return res
+  if (res === 'erreur') await new Promise((r) => setTimeout(r, 1500))
+  return essayer(ep, image)
+}
+
+export type Bilan = { ok: number; dejaLa: number; cors: string[]; erreurs: number; plein: boolean }
+
+export const telechargementEnCours = () => etat.enCours !== null
 
 /** Télécharge les épisodes donnés (dans l'ordre), en sautant ceux déjà présents. */
 export async function telecharger(episodes: Episode[], image: (e: Episode) => string | null = () => null): Promise<Bilan> {
-  const bilan: Bilan = { ok: 0, dejaLa: 0, cors: [], erreurs: 0 }
+  const bilan: Bilan = { ok: 0, dejaLa: 0, cors: [], erreurs: 0, plein: false }
   // Un même épisode peut être prévu pour les deux enfants : une seule fois.
   const uniques = [...new Map(episodes.map((e) => [e.id, e])).values()]
   const aFaire = uniques.filter((e) => {
     if (estTelecharge(e.id)) return bilan.dejaLa++, false
     return true
   })
+  // Un podcast noté « bloqué » est retesté à chaque fois : l'hébergeur a pu changer.
   const bloques = { ...etat.bloques }
+  const refuses = new Set<string>()
   maj({ enCours: { fait: 0, total: aFaire.length } })
   try {
     for (const [i, ep] of aFaire.entries()) {
       maj({ enCours: { fait: i, total: aFaire.length, episode: ep.titre } })
-      // Inutile d'insister sur un podcast dont l'hébergeur a déjà refusé
-      if (bloques[ep.podcastId]) {
-        bilan.cors.push(ep.podcastId)
-        continue
-      }
-      const res = await telechargerUn(ep, image(ep))
+      // L'hébergeur vient de refuser un épisode de ce podcast : inutile d'insister cette fois-ci.
+      if (refuses.has(ep.podcastId)) continue
+      const res = await telechargerUn(ep, image(ep)).catch((): Resultat => 'erreur')
       if (res === 'ok') {
         bilan.ok++
         delete bloques[ep.podcastId]
       } else if (res === 'cors') {
         bloques[ep.podcastId] = new URL(ep.audio).hostname
-        bilan.cors.push(ep.podcastId)
+        refuses.add(ep.podcastId)
+      } else if (res === 'plein') {
+        bilan.plein = true
+        break
       } else bilan.erreurs++
     }
   } finally {
     maj({ enCours: null, bloques })
-    await set('cors-bloques', bloques)
+    await set('cors-bloques', bloques).catch(() => {})
   }
-  bilan.cors = [...new Set(bilan.cors)]
+  bilan.cors = [...refuses]
   return bilan
 }
 

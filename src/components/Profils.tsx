@@ -9,6 +9,7 @@ export function EcranProfils({ catalogue, ouvrirGerer, pourLaRoute }: Props) {
   useStore()
   return (
     <div className="ecran ecran-profils">
+      <h1 className="invisible">Qui écoute ?</h1>
       <div className="profils">
         {catalogue.profils.map((p) => {
           const photo = profil(p.id).photo

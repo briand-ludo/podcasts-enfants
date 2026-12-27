@@ -1,9 +1,11 @@
 name: Rafraîchir les épisodes et déployer
 
 on:
-  # Chaque nuit vers 3 h (heure de Paris en hiver)
+  # Deux fois par jour (heures UTC). GitHub lance souvent ces tâches avec plusieurs heures de retard :
+  # celle de 23 h 23 vise le petit matin, celle de 13 h 37 la fin d'après-midi.
   schedule:
-    - cron: '17 2 * * *'
+    - cron: '23 23 * * *'
+    - cron: '37 13 * * *'
   # À chaque modification poussée sur main (podcasts.json compris)
   push:
     branches: [main]
@@ -32,6 +34,11 @@ jobs:
 
       - run: npm ci
 
+      # Les tests ne bloquent jamais la mise à jour automatique des épisodes.
+      - name: Tests du script
+        if: github.event_name != 'schedule'
+        run: npm test
+
       # Le script garde les épisodes de la veille si un flux est en panne :
       # on récupère donc la version actuellement en ligne.
       - name: Récupérer episodes.json en ligne
@@ -48,6 +55,10 @@ jobs:
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
 
+      - name: Tests de l'app
+        if: github.event_name == 'push'
+        run: npm run test:e2e -- --trace off
+
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
@@ -61,3 +72,14 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans activité.
+  # Réactiver le workflow remet ce compteur à zéro.
+  garder-actif:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

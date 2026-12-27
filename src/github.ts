@@ -19,7 +19,7 @@ async function api(chemin: string, cle: string, init: RequestInit = {}) {
       ...(init.body ? { 'Content-Type': 'application/json' } : {}),
     },
   })
-  if (!r.ok) throw new Error(r.status === 401 ? 'Clé refusée par GitHub (invalide ou expirée).' : r.status === 403 || r.status === 404 ? "La clé n'a pas le droit de créer des issues dans ce dépôt." : `GitHub : erreur ${r.status}`)
+  if (!r.ok) throw new Error(r.status === 401 ? 'Clé refusée par GitHub (invalide ou expirée) : touche « Oublier la clé », puis crée-en une nouvelle.' : r.status === 403 || r.status === 404 ? "La clé n'a pas le droit de créer des issues dans ce dépôt." : `GitHub : erreur ${r.status}`)
   return r.status === 204 ? null : r.json()
 }
 
@@ -39,7 +39,7 @@ export function urlCreationCle(depot: string) {
     name: 'Podcasts des enfants (iPhone)',
     description: "Permet à l'app d'ouvrir les demandes d'ajout de podcast",
     target_name: proprio,
-    expires_in: 'none',
+    expires_in: '365',
     issues: 'write',
   })
   return `https://github.com/settings/personal-access-tokens/new?${q}`

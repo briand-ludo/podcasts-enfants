@@ -133,7 +133,39 @@ async function suggestions(catalogue) {
   return liste
 }
 
+/**
+ * Remplace les images d'épisodes des flux (parfois 3000 px, 1,8 Mo) par la version 600 px d'Apple.
+ * `apple` : Map guid → artworkUrl600. `precedentes` : Map id → image déjà en ligne (Apple ne donne que
+ * les 200 derniers épisodes : on garde ce qu'on avait trouvé avant).
+ * Quand Apple n'a pas l'image de l'épisode, il renvoie celle du podcast : on garde alors l'image d'origine.
+ */
+export function allegerImages(episodes, apple, imagePodcast, precedentes = new Map()) {
+  const origines = new Map() // image Apple → images d'origine qu'elle prétend remplacer
+  for (const e of episodes) {
+    const u = apple.get(e.guid)
+    if (u && e.image) origines.set(u, (origines.get(u) ?? new Set()).add(e.image))
+  }
+  for (const e of episodes) {
+    if (!e.image) continue
+    const u = apple.get(e.guid)
+    if (u && u !== imagePodcast && origines.get(u).size === 1) e.image = u
+    else if (!u && precedentes.get(e.id)?.includes('.mzstatic.com/')) e.image = precedentes.get(e.id)
+  }
+}
+
+/** Même image, trois fois plus légère. */
+const enWebp = (u) => u?.replace(/(\/600x600bb)\.jpg$/, '$1.webp') ?? null
+
+async function imagesApple(appleId) {
+  const json = JSON.parse(await telecharger(`https://itunes.apple.com/lookup?id=${appleId}&country=FR&entity=podcastEpisode&limit=200`))
+  return new Map((json.results ?? []).filter((r) => r.episodeGuid && r.artworkUrl600).map((r) => [r.episodeGuid, enWebp(r.artworkUrl600)]))
+}
+
 // ---------- RSS ----------
+
+/** Bandes-annonces, extraits, « programme du mois »… : masqués dans l'app sauf choix contraire dans Gérer. */
+const ANNONCE = /bande[- ]annonce|\btrailer\b|\bteaser\b|\[extrait\]|^d[ée]cou?v\S* le programme|futur du podcast/i
+export const estAnnonce = (titre) => ANNONCE.test(titre.normalize('NFC'))
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -143,7 +175,7 @@ const parser = new XMLParser({
   htmlEntities: true,
 })
 
-function lireFlux(xml, podcast) {
+export function lireFlux(xml, podcast) {
   const doc = parser.parse(xml)
   const channel = doc?.rss?.channel
   if (!channel) throw new Error("ce n'est pas un flux RSS")
@@ -172,6 +204,7 @@ function lireFlux(xml, podcast) {
       type: enclosure['@type'] || 'audio/mpeg',
       taille: Number(enclosure['@length']) || null,
       ...(image && image !== imageFlux ? { image } : {}),
+      ...(estAnnonce(texte(item.title)) ? { annonce: true } : {}),
     })
   }
   episodes.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
@@ -311,6 +344,7 @@ async function main() {
     console.warn(`⚠️  API Apple injoignable (${e.message}) : seuls les feedUrl forcés seront lus.`)
   }
 
+  const imagesEnLigne = new Map((precedent?.episodes ?? []).filter((e) => e.image).map((e) => [e.id, e.image]))
   const episodesParPodcast = new Map()
   const etat = []
   await Promise.all(
@@ -322,7 +356,7 @@ async function main() {
         titre: p.titre,
         appleId: p.appleId,
         profils: p.profils,
-        image: infoApple?.artworkUrl600 ?? null,
+        image: enWebp(infoApple?.artworkUrl600),
         feedUrl,
       }
       if (!feedUrl) {
@@ -332,6 +366,11 @@ async function main() {
       }
       try {
         const flux = lireFlux(await telecharger(feedUrl), p)
+        if (p.feedUrl) console.log(`Flux forcé pour « ${p.titre} » → « ${flux.titreFlux} »`)
+        if (p.appleId)
+          await imagesApple(p.appleId)
+            .catch((e) => (console.warn(`⚠️  Images Apple de ${p.titre} : ${e.message}`), new Map()))
+            .then((m) => allegerImages(flux.episodes, m, base.image, imagesEnLigne))
         episodesParPodcast.set(p.id, flux.episodes)
         etat.push({ ...base, image: base.image ?? flux.image, serie: flux.serie, groupes: flux.groupes, statut: 'ok', nbEpisodes: flux.episodes.length })
       } catch (e) {

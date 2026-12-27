@@ -245,7 +245,7 @@ function ConnexionGitHub({
         </>
       )}
 
-      {etape !== 'ferme' && <p className="aide">La clé reste sur cet iPhone. Elle permet seulement de créer des demandes d'ajout dans le dépôt {repo}.</p>}
+      {etape !== 'ferme' && <p className="aide">La clé reste sur cet iPhone. Elle permet seulement de créer des demandes d'ajout dans le dépôt {repo}. Elle est valable un an, puis il faudra en créer une nouvelle.</p>}
     </div>
   )
 }

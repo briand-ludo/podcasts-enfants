@@ -17,7 +17,7 @@ export type EtatProfil = {
   debut?: number // première ouverture du profil (sert au badge « Nouveau »)
 }
 
-type Etat = { pret: boolean; dernierProfil?: string; profils: Record<string, EtatProfil> }
+type Etat = { pret: boolean; dernierProfil?: string; afficherAnnonces?: boolean; profils: Record<string, EtatProfil> }
 
 const vide = (): EtatProfil => ({ visibilite: {}, positions: {}, ecoutes: {}, file: [] })
 
@@ -26,8 +26,12 @@ const abonnes = new Set<() => void>()
 const emettre = () => abonnes.forEach((f) => f())
 
 export async function initStore() {
-  const [dernierProfil, profils] = await Promise.all([get<string>('dernierProfil'), get<Record<string, EtatProfil>>('profils')])
-  etat = { pret: true, dernierProfil, profils: profils ?? {} }
+  const [dernierProfil, profils, afficherAnnonces] = await Promise.all([
+    get<string>('dernierProfil'),
+    get<Record<string, EtatProfil>>('profils'),
+    get<boolean>('afficher-annonces'),
+  ])
+  etat = { pret: true, dernierProfil, profils: profils ?? {}, afficherAnnonces: !!afficherAnnonces }
   emettre()
 }
 
@@ -50,6 +54,22 @@ export function modifierProfil(id: string, f: (p: EtatProfil) => Partial<EtatPro
   const avant = profil(id)
   etat = { ...etat, profils: { ...etat.profils, [id]: { ...avant, ...f(avant) } } }
   sauver(immediat)
+  emettre()
+}
+
+export function reglerAnnonces(afficher: boolean) {
+  etat = { ...etat, afficherAnnonces: afficher }
+  set('afficher-annonces', afficher).catch(() => {})
+  emettre()
+}
+
+export const tousLesProfils = () => etat.profils
+
+/** Remplace tout ce qui concerne les enfants (restauration d'une sauvegarde). */
+export async function remplacerProfils(profils: Record<string, EtatProfil>) {
+  clearTimeout(ecriture)
+  await set('profils', profils)
+  etat = { ...etat, profils }
   emettre()
 }
 

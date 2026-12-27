@@ -18,23 +18,29 @@ export async function chargerSuggestions(): Promise<Suggestion[]> {
   }
 }
 
-/** Index pratique construit une fois par catalogue. */
+/**
+ * Index pratique construit une fois par catalogue.
+ * Les annonces (bandes-annonces, extraits…) restent dans `episodes`, pour qu'un épisode en cours ou en file
+ * reste connu, mais n'apparaissent dans les listes que si `avecAnnonces`.
+ */
 export class Index {
   readonly episodes = new Map<string, Episode>()
   readonly podcasts = new Map<string, Podcast>()
   readonly parPodcast = new Map<string, Episode[]>()
 
+  /** Épisodes à montrer, du plus récent au plus ancien. */
+  readonly liste: Episode[]
   readonly catalogue: Catalogue
 
-  constructor(catalogue: Catalogue) {
+  constructor(catalogue: Catalogue, avecAnnonces = false) {
     this.catalogue = catalogue
+    this.liste = avecAnnonces ? catalogue.episodes : catalogue.episodes.filter((e) => !e.annonce)
+    for (const p of catalogue.podcasts) this.parPodcast.set(p.id, [])
+    for (const e of catalogue.episodes) this.episodes.set(e.id, e)
+    for (const e of this.liste) this.parPodcast.get(e.podcastId)?.push(e)
     for (const p of catalogue.podcasts) {
-      this.podcasts.set(p.id, p)
-      this.parPodcast.set(p.id, [])
-    }
-    for (const e of catalogue.episodes) {
-      this.episodes.set(e.id, e)
-      this.parPodcast.get(e.podcastId)?.push(e)
+      const presents = new Set(this.parPodcast.get(p.id)!.map((e) => e.groupe))
+      this.podcasts.set(p.id, p.groupes ? { ...p, groupes: p.groupes.filter((g) => presents.has(g.id)) } : p)
     }
   }
 

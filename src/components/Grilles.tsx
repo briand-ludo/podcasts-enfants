@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { formatDate, formatDuree, type Index } from '../data'
 import { estTelecharge, useHorsLigne } from '../offline'
 import { episodesDuGroupe, episodesDuPodcast, lecteur, suiteDe, useLecteur } from '../player'
-import { avatarProfil, choisirProfil, estNouveau, podcastsVisibles, profil, useStore } from '../store'
+import { avatarProfil, choisirProfil, estNouveau, nomProfil, podcastsVisibles, profil, useStore } from '../store'
 import type { Episode } from '../types'
 import { Coche, Croix, Etoile, Fleche, Horloge, Loupe, Lecture, Pause, Plus, Retour } from './Icones'
 
@@ -44,6 +44,8 @@ function Vignette({ src, className = 'vignette' }: { src: string | null; classNa
   return src ? <img className={className} src={src} alt="" loading="lazy" decoding="async" /> : <div className={`${className} vide`} />
 }
 
+const avecNouveaux = (titre: string, n: number) => (n ? `${titre}, ${n} nouveaux` : titre)
+
 // ---------- accueil d'un profil : les podcasts ----------
 
 export function EcranAccueil({ idx, profilId, ouvrirPodcast, ouvrirLecteur }: { idx: Index; profilId: string; ouvrirPodcast: (id: string) => void; ouvrirLecteur: () => void }) {
@@ -56,6 +58,7 @@ export function EcranAccueil({ idx, profilId, ouvrirPodcast, ouvrirLecteur }: { 
 
   return (
     <div className="ecran" style={{ '--couleur': couleur } as React.CSSProperties}>
+      <h1 className="invisible">Podcasts de {nomProfil(c, profilId)}</h1>
       <header className="entete">
         <button className="pastille-profil" onClick={() => choisirProfil(undefined)} aria-label="Changer de profil">
           {photo ? <img src={photo} alt="" /> : avatarProfil(c, profilId)}
@@ -80,7 +83,7 @@ export function EcranAccueil({ idx, profilId, ouvrirPodcast, ouvrirLecteur }: { 
         {(() => {
           const nouveaux = podcasts.reduce((n, p) => n + (idx.parPodcast.get(p.id) ?? []).filter((e) => estNouveau(profilId, e)).length, 0)
           return (
-            <button className="tuile" onClick={() => ouvrirPodcast(RECENTS)} aria-label="Les plus récents">
+            <button className="tuile" onClick={() => ouvrirPodcast(RECENTS)} aria-label={avecNouveaux('Les plus récents', nouveaux)}>
               <span className="vignette vignette-recents">
                 <Horloge taille={72} />
               </span>
@@ -96,7 +99,7 @@ export function EcranAccueil({ idx, profilId, ouvrirPodcast, ouvrirLecteur }: { 
         {podcasts.map((p) => {
           const nouveaux = (idx.parPodcast.get(p.id) ?? []).filter((e) => estNouveau(profilId, e)).length
           return (
-            <button key={p.id} className="tuile" onClick={() => ouvrirPodcast(p.id)} aria-label={p.titre}>
+            <button key={p.id} className="tuile" onClick={() => ouvrirPodcast(p.id)} aria-label={avecNouveaux(p.titre, nouveaux)}>
               <Vignette src={p.image} />
               {nouveaux > 0 && (
                 <span className="badge-nouveau" aria-label={`${nouveaux} nouveaux`}>
@@ -138,7 +141,7 @@ export function EcranPodcast({ idx, profilId, podcastId, retour, ouvrirLecteur }
     : recents || recherche
     ? (() => {
         const visibles = new Set(podcastsVisibles(idx.catalogue, profilId).map((p) => p.id))
-        const tous = idx.catalogue.episodes.filter((e) => visibles.has(e.podcastId))
+        const tous = idx.liste.filter((e) => visibles.has(e.podcastId))
         return recherche ? rechercher(idx, tous, texteDiffere) : tous
       })()
     : episodesDuPodcast(idx, podcastId)

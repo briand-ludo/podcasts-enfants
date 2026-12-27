@@ -29,3 +29,7 @@ dist-ssr
 # Généré par scripts/build-episodes.mjs (CI)
 public/episodes.json
 public/suggestions.json
+
+# Tests de l'app
+test-results
+playwright-report

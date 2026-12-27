@@ -4,14 +4,12 @@
     {
       "id": "petit",
       "nom": "Petit",
-      "age": 3,
       "avatar": "🐻",
       "couleur": "#4FB3BF"
     },
     {
       "id": "grand",
       "nom": "Grand",
-      "age": 5.5,
       "avatar": "🦊",
       "couleur": "#FF8A3D"
     }
@@ -123,15 +121,15 @@
     },
     {
       "id": "ptites-histoires-blou",
-      "titre": "Les P'tites Histoires (La Bande à Blou)",
+      "titre": "La Bande à Blou (Abricot)",
       "producteur": "Unique Heritage Media, Abricot",
-      "appleId": null,
-      "verifie": false,
+      "appleId": 1656939913,
+      "verifie": true,
       "feedUrl": null,
       "profils": [
         "petit"
       ],
-      "remarque": "Introuvable sous ce nom. Pistes Apple : « Abricot Présente » (1656939913) ou « Mille et une histoires » (1529856877), Unique Heritage Media."
+      "remarque": "Publié par Apple sous le nom « Abricot Présente » : épisodes de La Bande à Blou."
     },
     {
       "id": "cristal-du-temps",
@@ -151,11 +149,11 @@
       "producteur": "France Inter",
       "appleId": 1562100547,
       "verifie": false,
-      "feedUrl": null,
+      "feedUrl": "https://radiofrance-podcast.net/podcast09/podcast_a80ecbd5-df3d-4c9d-bee7-4e3d9efc1974.xml",
       "profils": [
         "grand"
       ],
-      "remarque": "Vie des animaux. Apple ne publie pas de feedUrl pour ce podcast Radio France : flux à renseigner à la main."
+      "remarque": "Vie des animaux. Apple ne publie pas de feedUrl pour ce podcast Radio France : flux trouvé dans un annuaire et renseigné à la main."
     },
     {
       "id": "une-histoire-et-oli",
@@ -252,7 +250,7 @@
         "petit",
         "grand"
       ],
-      "remarque": "Série de science-fiction pour enfants (≈ 10 min) : 13 saisons de 8 à 10 épisodes, plus le Journal, les messages des auditeurs et des bonus. Épisodes classés par saison, dans l'ordre.",
+      "remarque": "Série de science-fiction pour enfants (≈ 10 min) : 15 saisons de 8 à 10 épisodes, plus le Journal, les messages des auditeurs et des bonus. Épisodes classés par saison, dans l'ordre.",
       "groupes": {
         "saisons": "Saison {n}",
         "emojiSaisons": "🚀",

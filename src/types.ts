@@ -1,4 +1,4 @@
-export type ProfilCatalogue = { id: string; nom: string; age: number; avatar: string; couleur: string }
+export type ProfilCatalogue = { id: string; nom: string; avatar: string; couleur: string }
 
 export type Podcast = {
   id: string
@@ -27,6 +27,8 @@ export type Episode = {
   type: string
   taille: number | null
   image?: string
+  /** bande-annonce, extrait, programme du mois : masqué par défaut */
+  annonce?: true
   /** id du groupe (podcasts avec `groupes`) et ordre de lecture dans ce groupe */
   groupe?: string
   numero?: number | null

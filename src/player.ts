@@ -67,7 +67,10 @@ class Lecteur {
   constructor() {
     this.audio.preload = 'metadata'
     const a = this.audio
-    a.addEventListener('play', () => this.maj({ enLecture: true, erreur: undefined }))
+    a.addEventListener('play', () => {
+      this.finTraitee = undefined // on réécoute peut-être l'épisode qui vient de finir : sa prochaine fin compte
+      this.maj({ enLecture: true, erreur: undefined })
+    })
     a.addEventListener('pause', () => {
       this.maj({ enLecture: false })
       this.sauverPosition(true)
@@ -221,6 +224,7 @@ class Lecteur {
   }
   chercher(t: number) {
     this.audio.currentTime = Math.max(0, Math.min(t, this.audio.duration || t))
+    this.maj({ temps: this.audio.currentTime }) // le curseur suit sans attendre le prochain « timeupdate »
     this.positionMediaSession()
   }
   suivant(autoplay = true) {

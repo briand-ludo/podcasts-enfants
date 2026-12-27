@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { formatOctets, type Index } from '../data'
 import { espaceUtilise, oublierBlocages, stockagePersistant, supprimer, useHorsLigne } from '../offline'
-import { avatarProfil, estVisible, modifierProfil, nomProfil, profil, useStore } from '../store'
+import { exporter, lireSauvegarde, restaurer } from '../sauvegarde'
+import { avatarProfil, estVisible, modifierProfil, nomProfil, profil, reglerAnnonces, useStore } from '../store'
 import { SectionAjout } from './AjoutPodcast'
 import { Retour, Voiture } from './Icones'
 import { effacerJournal, lireJournal } from '../player'
@@ -24,6 +25,7 @@ export function EcranGerer({ idx, fermer, pourLaRoute }: Props) {
       <SectionVisibilite idx={idx} />
       <SectionHorsLigne idx={idx} pourLaRoute={pourLaRoute} />
       <SectionAjout idx={idx} />
+      <SectionSauvegarde idx={idx} />
       <SectionCatalogue idx={idx} />
       <SectionJournal />
     </div>
@@ -197,6 +199,52 @@ function SectionHorsLigne({ idx, pourLaRoute }: { idx: Index; pourLaRoute: () =>
   )
 }
 
+// ---------- sauvegarde ----------
+
+function SectionSauvegarde({ idx }: { idx: Index }) {
+  const [message, setMessage] = useState<string | null>(null)
+  const charger = async (f: File) => {
+    try {
+      const { date, profils } = lireSauvegarde(await f.text())
+      const du = date ? ` du ${new Date(date).toLocaleDateString('fr-FR', { dateStyle: 'long' })}` : ''
+      const noms = Object.entries(profils).map(([id, p]) => p.nom || nomProfil(idx.catalogue, id))
+      if (!confirm(`Restaurer la sauvegarde${du} (${noms.join(', ')}) ? Elle remplace les prénoms, photos et écoutes de cet iPhone.`)) return
+      await restaurer(profils)
+      setMessage('✅ Sauvegarde restaurée.')
+    } catch (e) {
+      setMessage(`😕 ${(e as Error).message}`)
+    }
+  }
+  return (
+    <section className="carte">
+      <h2>Sauvegarde</h2>
+      <p className="aide">
+        Prénoms, photos, positions et épisodes écoutés n'existent que sur cet iPhone. Enregistre-les dans Fichiers de temps en temps, ou pour passer à un autre iPhone. La clé
+        GitHub et les téléchargements n'y sont pas.
+      </p>
+      <div className="boutons-ligne">
+        <button className="bouton-secondaire" onClick={() => exporter().catch((e) => setMessage(`😕 ${(e as Error).message}`))}>
+          Enregistrer
+        </button>
+        <label className="bouton-secondaire">
+          Restaurer…
+          <input
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(ev) => {
+              const f = ev.target.files?.[0]
+              ev.target.value = ''
+              if (f) charger(f)
+            }}
+          />
+        </label>
+      </div>
+      {message && <p role="status">{message}</p>}
+    </section>
+  )
+}
+
 // ---------- état du catalogue ----------
 
 function SectionJournal() {
@@ -229,7 +277,12 @@ function SectionJournal() {
 
 function SectionCatalogue({ idx }: { idx: Index }) {
   const c = idx.catalogue
+  const { afficherAnnonces } = useStore()
   const problemes = c.podcasts.filter((p) => p.statut !== 'ok')
+  const annonces = c.episodes.filter((e) => e.annonce).length
+  // GitHub peut suspendre la mise à jour automatique : mieux vaut le voir ici que de croire qu'il n'y a rien de neuf.
+  const [ouvertA] = useState(() => Date.now())
+  const jours = Math.floor((ouvertA - Date.parse(c.genereLe)) / 86_400_000)
   return (
     <section className="carte">
       <h2>Catalogue</h2>
@@ -237,6 +290,15 @@ function SectionCatalogue({ idx }: { idx: Index }) {
         Mis à jour le {new Date(c.genereLe).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })} · {c.episodes.length} épisodes ·{' '}
         {c.podcasts.length} podcasts
       </p>
+      {jours >= 4 && (
+        <p className="avertissement">
+          ⚠️ Pas de mise à jour depuis {jours} jours. Si l'iPhone a du réseau, regarde l'onglet Actions du dépôt GitHub : la tâche automatique est peut-être suspendue.
+        </p>
+      )}
+      <label className="ligne-reglage">
+        <input type="checkbox" checked={!!afficherAnnonces} onChange={(e) => reglerAnnonces(e.target.checked)} />
+        Montrer les bandes-annonces, extraits et programmes du mois ({annonces})
+      </label>
       {problemes.length > 0 && (
         <ul className="liste-problemes">
           {problemes.map((p) => (

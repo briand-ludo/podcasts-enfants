@@ -9,7 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "episodes": "node scripts/build-episodes.mjs",
-    "chercher-ids": "node scripts/build-episodes.mjs --chercher"
+    "chercher-ids": "node scripts/build-episodes.mjs --chercher",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",
@@ -17,6 +19,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -33,5 +36,10 @@
     "workbox-range-requests": "^7.4.1",
     "workbox-routing": "^7.4.1",
     "workbox-strategies": "^7.4.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.16"
+    }
   }
 }

@@ -1,6 +1,7 @@
 // Mise à jour automatique de l'app installée sur l'iPhone.
 // Le service worker télécharge la nouvelle version en arrière-plan ; on recharge la page pour l'utiliser,
-// mais jamais pendant qu'un épisode joue : au lancement (s'il arrive vite) ou quand l'app passe en arrière-plan.
+// mais jamais pendant qu'un épisode joue ou se télécharge : au lancement (s'il arrive vite) ou quand l'app passe en arrière-plan.
+import { telechargementEnCours } from './offline'
 import { lecteur } from './player'
 
 export function installerMiseAJour() {
@@ -9,7 +10,7 @@ export function installerMiseAJour() {
   const debut = Date.now()
   let prete = false
   const recharger = () => {
-    if (prete && !lecteur.etat.enLecture) location.reload()
+    if (prete && !lecteur.etat.enLecture && !telechargementEnCours()) location.reload()
   }
   // Une nouvelle version a pris la main (il y en avait déjà une avant : ce n'est pas la première installation).
   const avait = !!sw.controller

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatTemps, type Index } from '../data'
 import { profil, useStore } from '../store'
 import { lecteur, useLecteur, type Minuteur } from '../player'
@@ -83,6 +83,12 @@ export function GrandLecteur({ idx, fermer }: { idx: Index; fermer: () => void }
   const [menuMinuteur, setMenuMinuteur] = useState(false)
   useTicTac(l.minuteur?.type === 'minutes')
   const [glisse, setGlisse] = useState<number | null>(null)
+  const doigtPose = useRef(false)
+  const relacher = () => {
+    doigtPose.current = false
+    if (glisse != null) lecteur.chercher(glisse)
+    setGlisse(null)
+  }
 
   if (!l.episode) return null
   const podcast = idx.podcasts.get(l.episode.podcastId)
@@ -106,10 +112,13 @@ export function GrandLecteur({ idx, fermer }: { idx: Index; fermer: () => void }
           max={l.duree || 1}
           step={1}
           value={temps}
-          onChange={(e) => setGlisse(Number(e.target.value))}
-          onPointerUp={() => glisse != null && (lecteur.chercher(glisse), setGlisse(null))}
-          onTouchEnd={() => glisse != null && (lecteur.chercher(glisse), setGlisse(null))}
+          // Au doigt, on ne se déplace qu'en relâchant ; au clavier ou avec VoiceOver, tout de suite.
+          onChange={(e) => (doigtPose.current ? setGlisse(Number(e.target.value)) : lecteur.chercher(Number(e.target.value)))}
+          onPointerDown={() => (doigtPose.current = true)}
+          onPointerUp={relacher}
+          onTouchEnd={relacher}
           aria-label="Position"
+          aria-valuetext={`${formatTemps(temps)} sur ${formatTemps(l.duree || 0)}`}
           style={{ '--pct': `${l.duree ? (100 * temps) / l.duree : 0}%` } as React.CSSProperties}
         />
         <div className="temps">
